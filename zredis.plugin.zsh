@@ -27,13 +27,19 @@ fi
 
 [[ -z "${fg_bold[green]}" ]] && builtin autoload -Uz colors && colors
 
-autoload zredis_compile
+autoload zredis_compile zredis_needs_rebuild
+
+module_path=( "${ZREDIS_REPO_DIR}/module/Src" "${(@)module_path:#${ZREDIS_REPO_DIR}/module/Src}" )
+
+# Rebuilding would replace files the running shell has mapped
+zmodload -e zshell/zredis && return 0
 
 #
 # Compile the module
 #
 
-if [ ! -e "${ZREDIS_REPO_DIR}/module/Src/zshell/db.${ZMODULE_FILE_EXT}" ]; then
+if zredis_needs_rebuild; then
+    builtin echo "${fg_bold[red]}zredis: rebuilding, ${REPLY}${reset_color}"
     zredis_compile
 elif [[ ! -f "${ZREDIS_REPO_DIR}/module/COMPILED_AT" || ( "${ZREDIS_REPO_DIR}/module/COMPILED_AT" -ot "${ZREDIS_REPO_DIR}/module/RECOMPILE_REQUEST" ) ]]; then
     # Don't trust access times and verify hard stored values
@@ -47,9 +53,16 @@ elif [[ ! -f "${ZREDIS_REPO_DIR}/module/COMPILED_AT" || ( "${ZREDIS_REPO_DIR}/mo
 fi
 
 # Finally load the module - if it has compiled
-module_path=( "${ZREDIS_REPO_DIR}/module/Src" "${module_path[@]}" )
 if [[ -e "${ZREDIS_REPO_DIR}/module/Src/zshell/zredis.${ZMODULE_FILE_EXT}" ]]; then
     #zmodload -u zshell/db 2>/dev/null
     zmodload -d zshell/zredis zshell/db
-    zmodload zshell/zredis
+    # zsh reports only the last module_path entry it tried, hiding the real
+    # cause (usually a linked library removed by a package upgrade), so a
+    # failed load gets one rebuild before the error is shown
+    zmodload zshell/zredis 2>/dev/null || {
+        builtin echo "${fg_bold[red]}zredis: module failed to load, rebuilding${reset_color}"
+        zredis_compile && zmodload zshell/zredis
+    }
+else
+    return 1
 fi

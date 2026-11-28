@@ -19,15 +19,31 @@ builtin print -n "${fg_bold[magenta]}zshell${reset_color}/${fg_bold[yellow]}zred
         builtin cd "${ZREDIS_REPO_DIR}/module"
         command touch Src/zshell/{zredis,zgdbm}.c
         is-at-least zsh-5.6.1-dev-1 && local macro="-DZREDIS_ZSH_262_DEV_1=1" || local macro="-DZREDIS_ZSH_262_DEV_1=0"
-        CPPFLAGS="$cppf" CFLAGS="$cf${macro:+ $macro}" LDFLAGS="$ldf" ./configure --enable-gdbm ${=cfgopts}
+        CPPFLAGS="$cppf" CFLAGS="$cf${macro:+ $macro}" LDFLAGS="$ldf" ./configure --enable-gdbm ${=cfgopts} || exit 1
         command make clean
-        command make
+        command make || exit 1
 
         local ts="$EPOCHSECONDS"
         [[ -z "$ts" ]] && ts=$( date +%s )
         builtin echo "$ts" >! "${ZREDIS_REPO_DIR}/module/COMPILED_AT"
+
+        # Record what the build depends on so zredis_needs_rebuild can detect
+        # when an upgrade invalidates it (system libraries live in the dyld
+        # shared cache on macOS and have no file to check)
+        setopt localoptions extendedglob
+        local -a lines deps
+        if (( ${+commands[otool]} )); then
+            lines=( "${(@f)$(command otool -L Src/zshell/*.${ZMODULE_FILE_EXT})}" )
+            deps=( "${(@)${(@)${(@M)lines:#[[:space:]]*}##[[:space:]]#}% \(*}" )
+            deps=( "${(@)deps:#(/usr/lib|/System)/*}" )
+        elif (( ${+commands[ldd]} )); then
+            lines=( "${(@f)$(command ldd Src/zshell/*.${ZMODULE_FILE_EXT})}" )
+            deps=( "${(@)${(@)${(@M)lines:#*=> /*}#*=> }% \(*}" )
+        fi
+        builtin print -lr -- "zsh ${ZSH_VERSION}" "${(@u)deps/#/dep }" >! "${ZREDIS_REPO_DIR}/module/BUILD_MANIFEST"
     else
-        print " on other terminal..."
+        print " on other terminal, waiting for it to finish..."
+        zsystem flock -t 300 "${ZREDIS_REPO_DIR}/module/configure.ac"
     fi
 )
 

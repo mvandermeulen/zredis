@@ -137,6 +137,7 @@ module/Src/zshell/curses_keys.h
 
 .ycm_extra_conf.py
 module/COMPILED_AT
+module/BUILD_MANIFEST
 
 module/Src/Zle/Makefile.in
 module/Src/Zle/*.export
@@ -156,3 +157,11 @@ module/Src/Zle/zle_widget.h
 module/Test/*.tmp
 /.project
 module/ValTest/test_type
+\.claude/
+\.docs/
+\.rhino/
+uv.lock
+logs
+zredis_needs_rebuild
+\.python-version
+pyproject.toml
