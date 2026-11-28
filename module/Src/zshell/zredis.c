@@ -3476,6 +3476,36 @@ finish_(UNUSED(Module m))
 }
 /* }}} */
 
+#if defined(__APPLE__) && !defined(DYNAMIC_NAME_CLASH_OK)
+#undef boot_
+#undef cleanup_
+#undef setup_
+#undef finish_
+mod_export int boot_(Module m)
+{
+    extern int boot_zshellQszredis(Module);
+    return boot_zshellQszredis(m);
+}
+
+mod_export int cleanup_(Module m)
+{
+    extern int cleanup_zshellQszredis(Module);
+    return cleanup_zshellQszredis(m);
+}
+
+mod_export int setup_(Module m)
+{
+    extern int setup_zshellQszredis(Module);
+    return setup_zshellQszredis(m);
+}
+
+mod_export int finish_(Module m)
+{
+    extern int finish_zshellQszredis(Module);
+    return finish_zshellQszredis(m);
+}
+#endif
+
 /**************** UTILITY ****************/
 
 /* FUNCTION: createhash {{{ */
